@@ -38,7 +38,8 @@ stack gh200 - CUDA.jl latest:
     STACK_JULIA: 'julia'
 
 # MI250X only (a discrete GPU; on MI300A, the overlap probe would need a larger problem size). MPI.jl uses the cray-mpich of the uenv
-# through the preferences in ci/beverin_mpi_prefs; the settings for ROCm-aware MPI are set by run_stack_check.sh.
+# through the preferences in ci/beverin_mpi_prefs, and AMDGPU.jl the ROCm of the uenv through those in ci/beverin_rocm_prefs; the
+# settings for ROCm-aware MPI are set by run_stack_check.sh.
 .stack-mi250:
   extends: .baremetal-runner-beverin-mi200
   stage: stack-check
@@ -48,14 +49,13 @@ stack gh200 - CUDA.jl latest:
     SLURM_TIMELIMIT: '00:45:00'
     UENV: '56ebb909a6164680'                  # prgenv-gnu/7.2.3 (ROCm 7.2.3, cray-mpich 9.1.0)
     STACK_JULIA: '/users/lraess/julia_amd/julia_amd-1.13'
-    JULIA_AMDGPU_DISABLE_ARTIFACTS: '1'       # Use the ROCm of the uenv.
     JULIA_AMDGPU_CORE_MUST_LOAD: '1'
     JULIA_AMDGPU_HIP_MUST_LOAD: '1'
     STACK_BACKEND: 'AMDGPU'
     STACK_PS: ''
   script:
     - mkdir -p $CI_PROJECT_DIR/.tmp
-    - uenv run $UENV --view=default -- env JULIA_DEPOT_PATH=$CI_PROJECT_DIR/.julia:$SCRATCH/.julia-igg-ci-beverin TMPDIR=$CI_PROJECT_DIR/.tmp JULIA_LOAD_PATH=:$CI_PROJECT_DIR/ci/beverin_mpi_prefs bash ci/probes/run_stack_check.sh
+    - uenv run $UENV --view=default -- env JULIA_DEPOT_PATH=$CI_PROJECT_DIR/.julia:$SCRATCH/.julia-igg-ci-beverin TMPDIR=$CI_PROJECT_DIR/.tmp JULIA_LOAD_PATH=:$CI_PROJECT_DIR/ci/beverin_mpi_prefs:$CI_PROJECT_DIR/ci/beverin_rocm_prefs bash ci/probes/run_stack_check.sh
 
 stack mi250 - AMDGPU.jl lowest:
   extends: .stack-mi250

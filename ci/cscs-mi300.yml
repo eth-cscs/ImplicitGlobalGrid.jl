@@ -6,7 +6,8 @@ stages:
   - multi-rank # Runs only if the single-rank tests pass.
 
 # Pkg.test runs on the allocated node in the uenv, which provides ROCm and cray-mpich (the uenv has no Julia: Julia builds for AMD GPUs
-# of the CI user). No per-task GPU binding: IGG selects the GPU of each process by its node-local rank.
+# of the CI user). No per-task GPU binding: IGG selects the GPU of each process by its node-local rank. AMDGPU.jl uses the ROCm of the
+# uenv through the preferences in ci/beverin_rocm_prefs (stacked on the load path; AMDGPU.jl >= 2.12 uses its own ROCm otherwise).
 # Single-rank job (IGG_CI_MPI=jll): the test files run without MPI launcher (singleton MPI initialization with MPICH_jll); FI_PROVIDER
 # is set after `uenv run`, as the view sets FI_PROVIDER=cxi, which MPICH_jll cannot use.
 # Multi-rank jobs (IGG_CI_MPI=system): MPI.jl uses the cray-mpich of the uenv through the preferences in ci/beverin_mpi_prefs (stacked
@@ -20,7 +21,6 @@ stages:
     SLURM_TIMELIMIT: '00:45:00'
     UENV: '56ebb909a6164680'                  # prgenv-gnu/7.2.3 (ROCm 7.2.3, cray-mpich 9.1.0)
     JULIA: '/users/lraess/julia_amd/julia_amd-1.13'  # Same Julia version as GH200 (juliaup release channel).
-    JULIA_AMDGPU_DISABLE_ARTIFACTS: '1'       # Use the ROCm of the uenv.
     JULIA_AMDGPU_CORE_MUST_LOAD: '1'
     JULIA_AMDGPU_HIP_MUST_LOAD: '1'
     IGG_TEST_BACKEND: 'AMDGPU'                # Fail instead of skipping the GPU tests if AMDGPU is not functional.
@@ -31,12 +31,14 @@ stages:
     - mkdir -p $CI_PROJECT_DIR/.tmp
     - |
       DEPOT=$SCRATCH/.julia-igg-ci-beverin; [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
+      PREFS=:$CI_PROJECT_DIR/ci/beverin_rocm_prefs
       MPIENV="FI_PROVIDER=tcp"
       if [ "$IGG_CI_MPI" = system ]; then
-        MPIENV="JULIA_LOAD_PATH=:$CI_PROJECT_DIR/ci/beverin_mpi_prefs IGG_TEST_MPIEXEC=srun"
+        PREFS=:$CI_PROJECT_DIR/ci/beverin_mpi_prefs$PREFS
+        MPIENV="IGG_TEST_MPIEXEC=srun"
         [ "${IGG_ROCMAWARE_MPI:-0}" = 1 ] && MPIENV="$MPIENV MPICH_GPU_SUPPORT_ENABLED=1 HSA_ENABLE_IPC_MODE_LEGACY=1"
       fi
-      uenv run $UENV --view=default -- env JULIA_DEPOT_PATH=$DEPOT TMPDIR=$CI_PROJECT_DIR/.tmp $MPIENV $JULIA --project --startup-file=no -e '
+      uenv run $UENV --view=default -- env JULIA_DEPOT_PATH=$DEPOT TMPDIR=$CI_PROJECT_DIR/.tmp JULIA_LOAD_PATH=$PREFS $MPIENV $JULIA --project --startup-file=no -e '
         using Pkg
         Pkg.instantiate()
         Pkg.test(; coverage=true, test_args=String.(split(get(ENV, "IGG_TEST_FILES", ""))))'

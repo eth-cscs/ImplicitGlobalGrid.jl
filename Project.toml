@@ -29,8 +29,9 @@ julia = "1.10"
 [extras]
 CUDA_Runtime_jll = "76a88914-d11a-5bdc-97e0-2f5a05c973a2"
 MPIPreferences = "3da0fdf6-3ccc-4f1b-acd9-58baa6c99267"
+ROCm_Runtime = "3129f4d2-de71-4ff3-9833-76037e3ea355"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test", "MPIPreferences", "CUDA_Runtime_jll", "AMDGPU", "CUDA", "Polyester", "StaticArrays"]
+test = ["Test", "MPIPreferences", "CUDA_Runtime_jll", "ROCm_Runtime", "AMDGPU", "CUDA", "Polyester", "StaticArrays"]
