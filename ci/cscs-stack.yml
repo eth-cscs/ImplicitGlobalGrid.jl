@@ -10,7 +10,8 @@ stages:
 # This is the CSCS CI pipeline `stack`, whose only CI-enabled branch is `stack-check`: .github/workflows/StackCheck.yml pushes main to it
 # weekly and on demand. On a PR: comment `cscs-ci run stack` (variables can be added, e.g. `cscs-ci run stack;STACK_PS=<url>#<rev>`).
 # The environment is created at each run (ci/probes/setup_env.jl), so that new releases are used; the compiled caches go to a job-local
-# depot stacked on the CI depot (the jobs run concurrently with each other and possibly with other pipelines).
+# depot stacked on the CI depot (the jobs run concurrently with each other and possibly with other pipelines). Pkg only updates the
+# registries of the first depot, so the registry of the CI depot is updated first, with that depot alone.
 .stack-gh200:
   extends: .baremetal-runner-daint-gh200
   stage: stack-check
@@ -23,6 +24,7 @@ stages:
     STACK_PS: ''                       # ParallelStencil: empty for the latest release, else <url>#<rev>.
   script:
     - mkdir -p $CI_PROJECT_DIR/.tmp
+    - uenv run $JULIA_UENV --view=juliaup -- env JULIA_DEPOT_PATH=$SCRATCH/.julia-igg-ci julia --startup-file=no -e 'using Pkg; Pkg.Registry.update()'
     - uenv run $JULIA_UENV --view=juliaup -- env JULIA_DEPOT_PATH=$CI_PROJECT_DIR/.julia:$SCRATCH/.julia-igg-ci TMPDIR=$CI_PROJECT_DIR/.tmp bash ci/probes/run_stack_check.sh
 
 stack gh200 - CUDA.jl lowest:
@@ -55,6 +57,7 @@ stack gh200 - CUDA.jl latest:
     STACK_PS: ''
   script:
     - mkdir -p $CI_PROJECT_DIR/.tmp
+    - uenv run $UENV --view=default -- env JULIA_DEPOT_PATH=$SCRATCH/.julia-igg-ci-beverin $STACK_JULIA --startup-file=no -e 'using Pkg; Pkg.Registry.update()'
     - uenv run $UENV --view=default -- env JULIA_DEPOT_PATH=$CI_PROJECT_DIR/.julia:$SCRATCH/.julia-igg-ci-beverin TMPDIR=$CI_PROJECT_DIR/.tmp JULIA_LOAD_PATH=:$CI_PROJECT_DIR/ci/beverin_mpi_prefs:$CI_PROJECT_DIR/ci/beverin_rocm_prefs bash ci/probes/run_stack_check.sh
 
 stack mi250 - AMDGPU.jl lowest:
