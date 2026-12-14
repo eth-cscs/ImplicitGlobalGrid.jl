@@ -12,7 +12,7 @@ stages:
 # is set after `uenv run`, as the view sets FI_PROVIDER=cxi, which MPICH_jll cannot use.
 # Multi-rank jobs (IGG_CI_MPI=system): MPI.jl uses the cray-mpich of the uenv through the preferences in ci/beverin_mpi_prefs (stacked
 # on the load path); each test file is a job step (srun). The ROCm-aware variant needs MPICH_GPU_SUPPORT_ENABLED=1 and, currently,
-# HSA_ENABLE_IPC_MODE_LEGACY=1 (see docs/src/usage.md). JULIA_DEPOT_PATH is a dedicated x86 CI depot, in front of which the multi-rank jobs
+# HSA_ENABLE_IPC_MODE_LEGACY=1 (see docs/src/usage.md). JULIA_DEPOT_PATH is the x86 CI depot (ci/depot.sh), in front of which the multi-rank jobs
 # put a job-local depot (IGG_CI_PRIVATE_DEPOT=1), as on GH200: they run concurrently. TMPDIR is on $SCRATCH (as on GH200).
 .mi300:
   extends: .baremetal-runner-beverin-mi300
@@ -30,7 +30,7 @@ stages:
   script:
     - mkdir -p $CI_PROJECT_DIR/.tmp
     - |
-      DEPOT=$SCRATCH/.julia-igg-ci-beverin; [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
+      DEPOT=$(bash ci/depot.sh $SCRATCH/.julia-igg-ci-beverin); [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
       PREFS=:$CI_PROJECT_DIR/ci/beverin_rocm_prefs
       MPIENV="FI_PROVIDER=tcp"
       if [ "$IGG_CI_MPI" = system ]; then
@@ -43,7 +43,7 @@ stages:
         Pkg.instantiate()
         Pkg.test(; coverage=true, test_args=String.(split(get(ENV, "IGG_TEST_FILES", ""))))'
     - |
-      DEPOT=$SCRATCH/.julia-igg-ci-beverin; [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
+      DEPOT=$(bash ci/depot.sh $SCRATCH/.julia-igg-ci-beverin); [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
       JULIA_DEPOT_PATH=$DEPOT $JULIA --startup-file=no -e '
         using Pkg
         Pkg.activate(; temp=true)
