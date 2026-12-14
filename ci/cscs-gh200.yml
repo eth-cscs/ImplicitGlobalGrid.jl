@@ -7,7 +7,7 @@ stages:
 
 # Pkg.test runs on the first node in the uenv; each test file is a job step (srun, not nested in a step, so it can span all nodes).
 # No per-task GPU binding: IGG selects the GPU of each process by its node-local rank.
-# JULIA_DEPOT_PATH is set after `uenv run`, as the juliaup view overrides it: the dedicated CI depot, in front of which the jobs of the
+# JULIA_DEPOT_PATH is set after `uenv run`, as the juliaup view overrides it: the CI depot (ci/depot.sh), in front of which the jobs of the
 # multi-rank stage put a job-local depot (IGG_CI_PRIVATE_DEPOT=1): they run concurrently, and Julia keeps at most 10 precompile caches
 # per package in the depot it writes to, evicting the oldest, which can be the one another job is loading. The single-rank job runs
 # alone and keeps the shared depot up to date. TMPDIR is on $SCRATCH, as the Pkg.test environment must be visible on all nodes (/tmp
@@ -27,13 +27,13 @@ stages:
   script:
     - mkdir -p $CI_PROJECT_DIR/.tmp
     - |
-      DEPOT=$SCRATCH/.julia-igg-ci; [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
+      DEPOT=$(bash ci/depot.sh $SCRATCH/.julia-igg-ci); [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
       uenv run $JULIA_UENV --view=juliaup -- env JULIA_DEPOT_PATH=$DEPOT TMPDIR=$CI_PROJECT_DIR/.tmp JULIA_CUDA_MEMORY_POOL=$JULIA_CUDA_MEMORY_POOL julia --project --startup-file=no -e '
         using Pkg
         Pkg.instantiate()
         Pkg.test(; coverage=true, test_args=String.(split(get(ENV, "IGG_TEST_FILES", ""))))'
     - |
-      DEPOT=$SCRATCH/.julia-igg-ci; [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
+      DEPOT=$(bash ci/depot.sh $SCRATCH/.julia-igg-ci); [ "$IGG_CI_PRIVATE_DEPOT" = 1 ] && DEPOT=$CI_PROJECT_DIR/.julia:$DEPOT
       uenv run $JULIA_UENV --view=juliaup -- env JULIA_DEPOT_PATH=$DEPOT julia --startup-file=no -e '
         using Pkg
         Pkg.activate(; temp=true)
